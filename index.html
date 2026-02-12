@@ -1,0 +1,177 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>GrabaHec Pro - Margen Real</title>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/fabric.js/5.3.1/fabric.min.js"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Allerta+Stencil&family=Keania+One&family=Stardos+Stencil:wght@700&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --bg-dark: #0f172a;
+            --card-bg: #1e293b;
+            --accent-cyan: #22d3ee;
+            --btn-success: #10b981;
+        }
+
+        html, body { height: 100%; margin: 0; padding: 0; background: var(--bg-dark); font-family: sans-serif; overflow-x: hidden; }
+        
+        #app-ui {
+            width: 95%; max-width: 400px; margin: auto;
+            display: flex; flex-direction: column; gap: 10px; padding: 15px 5px;
+        }
+
+        .header h1 { margin: 0; font-size: 1.2rem; text-align: center; color: var(--accent-cyan); text-transform: uppercase; }
+
+        /* Lienzo Cuadrado */
+        .canvas-wrapper {
+            background: white; border-radius: 4px; margin: 5px auto;
+            width: 320px; height: 320px; 
+            box-shadow: 0 0 25px rgba(0,0,0,0.6);
+            touch-action: none; overflow: hidden; border: none;
+        }
+
+        .panel { background: var(--card-bg); border-radius: 12px; padding: 15px; display: flex; flex-direction: column; gap: 10px; border: 1px solid #334155; }
+        label { font-size: 0.75rem; font-weight: bold; color: var(--accent-cyan); text-transform: uppercase; }
+        input, select { width: 100%; background: #0f172a; border: 1px solid #475569; color: white; padding: 12px; border-radius: 8px; box-sizing: border-box; font-size: 1.1rem; }
+        .button-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+        .btn { border: none; border-radius: 10px; padding: 14px; font-weight: bold; cursor: pointer; color: white; display: flex; align-items: center; justify-content: center; gap: 5px; }
+        .btn-secondary { background: #334155; }
+        .btn-print { background: var(--btn-success); grid-column: span 2; font-size: 1.1rem; }
+
+        /* AJUSTE PARA MANTENER EL MARGEN EN LA IMPRESIÓN */
+        #print-container { display: none; }
+
+        @media print {
+            #app-ui { display: none !important; }
+            #print-container { 
+                display: flex !important; 
+                justify-content: center; 
+                align-items: center;
+                width: 100%; 
+                height: 100vh;
+                background: white;
+            }
+            #img-to-print { 
+                /* Definimos un ancho fijo menor al total del papel para crear el margen */
+                width: 85% !important; 
+                height: auto !important;
+                border: 1px solid #eee; /* Un borde casi invisible para guiar el margen */
+            }
+            @page { margin: 10mm; size: auto; }
+        }
+    </style>
+</head>
+<body>
+
+<div id="app-ui">
+    <div class="header"><h1>GrabaHec Pro</h1></div>
+    <div class="canvas-wrapper"><canvas id="editor"></canvas></div>
+
+    <div class="panel">
+        <div>
+            <label>Texto Patente</label>
+            <input type="text" id="patenteInput" value="ANDES34" autocomplete="off" spellcheck="false">
+        </div>
+        <div>
+            <label>Tipo de Letra</label>
+            <select id="fontSelect">
+                <option value="Arial">ESTÁNDAR</option>
+                <option value="Allerta Stencil">STENCIL</option>
+                <option value="Keania One">KEANIA</option>
+                <option value="Stardos Stencil">MILITAR</option>
+            </select>
+        </div>
+        <div class="button-grid">
+            <button class="btn btn-secondary" onclick="document.getElementById('logoInput').click()">📁 LOGO</button>
+            <button class="btn btn-secondary" id="btnMirror">🔄 ESPEJO</button>
+            <button class="btn btn-print" id="btnPrint">🖨️ IMPRIMIR CON MARGEN</button>
+        </div>
+    </div>
+    <input type="file" id="logoInput" accept="image/*" style="display:none;">
+</div>
+
+<div id="print-container">
+    <img id="img-to-print" src="">
+</div>
+
+<script>
+    const canvas = new fabric.Canvas('editor', {
+        width: 320, height: 320, backgroundColor: '#ffffff'
+    });
+
+    let patenteObj, logoObj;
+    let isMirror = true;
+
+    function init() {
+        patenteObj = new fabric.IText(document.getElementById('patenteInput').value.toUpperCase(), {
+            left: 160, top: 200, originX: 'center', originY: 'center',
+            fontSize: 60, fontFamily: 'Arial', fontWeight: 'bold',
+            flipX: isMirror, cornerSize: 26, transparentCorners: false, cornerColor: '#fbbf24'
+        });
+        canvas.add(patenteObj);
+        ajustarYRenderizar();
+    }
+
+    function ajustarYRenderizar() {
+        if (!patenteObj) return;
+        const maxWidth = canvas.width - 40;
+        patenteObj.set('text', document.getElementById('patenteInput').value.toUpperCase());
+        patenteObj.set({ scaleX: 1, scaleY: 1 });
+        if (patenteObj.getScaledWidth() > maxWidth) {
+            patenteObj.scaleToWidth(maxWidth);
+        }
+        patenteObj.set('flipX', isMirror);
+        if(logoObj) logoObj.set('flipX', isMirror);
+        canvas.centerObjectH(patenteObj);
+        canvas.renderAll();
+    }
+
+    document.getElementById('patenteInput').oninput = ajustarYRenderizar;
+    document.getElementById('fontSelect').onchange = () => {
+        patenteObj.set('fontFamily', document.getElementById('fontSelect').value);
+        ajustarYRenderizar();
+    };
+
+    document.getElementById('btnMirror').onclick = function() {
+        isMirror = !isMirror;
+        canvas.getObjects().forEach(obj => obj.set('flipX', isMirror));
+        canvas.renderAll();
+    };
+
+    document.getElementById('logoInput').onchange = function(e) {
+        const reader = new FileReader();
+        reader.onload = (f) => {
+            fabric.Image.fromURL(f.target.result, (img) => {
+                if (logoObj) canvas.remove(logoObj);
+                logoObj = img;
+                const maxH = canvas.height * 0.45; 
+                if (logoObj.height > maxH) logoObj.scaleToHeight(maxH);
+                logoObj.set({
+                    left: 160, top: 80, originX: 'center', flipX: isMirror,
+                    cornerSize: 26, cornerColor: '#fbbf24'
+                });
+                canvas.add(logoObj);
+                canvas.renderAll();
+            });
+        };
+        reader.readAsDataURL(e.target.files[0]);
+    };
+
+    document.getElementById('btnPrint').onclick = function() {
+        canvas.discardActiveObject().renderAll();
+        // Usamos un multiplicador de 1 para mantener la escala real
+        const dataUrl = canvas.toDataURL({ 
+            format: 'png', 
+            multiplier: 1, 
+            enableRetinaScaling: false 
+        });
+        const imgElement = document.getElementById('img-to-print');
+        imgElement.src = dataUrl;
+        setTimeout(() => { window.print(); }, 250);
+    };
+
+    window.onload = () => setTimeout(init, 300);
+</script>
+</body>
+</html>
